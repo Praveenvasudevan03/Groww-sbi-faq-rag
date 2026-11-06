@@ -1,17 +1,18 @@
 
+import os
 from pathlib import Path
 
-import chromadb
 import yaml
+from dotenv import load_dotenv
+from qdrant_client import QdrantClient, models
 from sentence_transformers import SentenceTransformer
 
 
-# Locate the main project directory
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
 
 
 def load_config():
-    """Load project configuration."""
     config_path = PROJECT_ROOT / "config" / "config.yaml"
 
     with config_path.open("r", encoding="utf-8") as file:
@@ -19,7 +20,7 @@ def load_config():
 
 
 class Retriever:
-    """Retrieve relevant fact chunks from the ChromaDB collection."""
+    """Retrieve relevant fact chunks from Qdrant Cloud."""
 
     def __init__(self):
         config = load_config()
@@ -30,38 +31,41 @@ class Retriever:
 
         self.model_name = embedding_config["model"]
         self.top_k = int(retrieval_config["top_k"])
+        self.collection_name = vector_config["collection_name"]
 
-        persist_directory = (
-            PROJECT_ROOT / vector_config["persist_directory"]
-        )
+        url = os.getenv(vector_config["url_env"])
+        api_key = os.getenv(vector_config["api_key_env"])
 
-        if not persist_directory.exists():
-            raise FileNotFoundError(
-                f"ChromaDB directory not found: {persist_directory}"
+        if not url or not api_key:
+            raise ValueError(
+                "Qdrant credentials are missing from the .env file."
             )
 
         print(f"Loading embedding model: {self.model_name}")
         self.model = SentenceTransformer(self.model_name)
 
-        print("Connecting to ChromaDB...")
+        print("Connecting to Qdrant Cloud...")
 
-        self.client = chromadb.PersistentClient(
-            path=str(persist_directory)
+        self.client = QdrantClient(
+            url=url,
+            api_key=api_key,
+            timeout=60
         )
 
-        self.collection = self.client.get_collection(
-            name=vector_config["collection_name"]
-        )
+        if not self.client.collection_exists(self.collection_name):
+            raise ValueError(
+                f"Qdrant collection not found: {self.collection_name}"
+            )
 
-        if self.collection.count() == 0:
-            raise ValueError("The ChromaDB collection is empty.")
+        info = self.client.get_collection(self.collection_name)
 
-        print(f"Connected to collection: {self.collection.name}")
-        print(f"Available records: {self.collection.count()}")
+        if info.points_count == 0:
+            raise ValueError("The Qdrant collection is empty.")
+
+        print(f"Connected to collection: {self.collection_name}")
+        print(f"Available records: {info.points_count}")
 
     def detect_scheme(self, question):
-        """Identify a scheme explicitly mentioned in the question."""
-
         question_lower = question.lower()
 
         scheme_keywords = {
@@ -82,15 +86,12 @@ class Retriever:
         return None
 
     def detect_fact_type(self, question):
-        """Identify the type of fact requested in the question."""
-
         question_lower = question.lower()
 
         fact_keywords = {
             "expense_ratio": [
                 "expense ratio",
                 "expense",
-                "charges",
                 "annual cost",
             ],
             "exit_load": [
@@ -129,6 +130,17 @@ class Retriever:
                 "risk level",
                 "risk rating",
             ],
+            "lock_in": [
+                "lock-in",
+                "lock in",
+                "lockin",
+            ],
+            "statement_download": [
+                "account statement",
+                "download statement",
+                "statement download",
+                "how to download",
+            ],
         }
 
         for fact_type, keywords in fact_keywords.items():
@@ -138,82 +150,88 @@ class Retriever:
         return None
 
     def search(self, question):
-        """Retrieve relevant chunks with scheme and fact-type prioritization."""
-
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Please provide a non-empty question.")
 
         question = question.strip()
 
-        # Detect scheme and requested fact type.
         detected_scheme = self.detect_scheme(question)
         detected_fact_type = self.detect_fact_type(question)
 
         print(f"Detected scheme: {detected_scheme or 'All schemes'}")
         print(f"Detected fact type: {detected_fact_type or 'General search'}")
 
-        # Generate question embedding using the same model.
+        # If a specific fact type is not present in our dataset,
+        # do not retrieve unrelated fact chunks.
+        supported_fact_types = {
+            "expense_ratio",
+            "exit_load",
+            "minimum_investments",
+            "investment_objective_and_benchmark",
+            "fund_manager",
+            "risk_description",
+        }
+
+        if detected_fact_type and detected_fact_type not in supported_fact_types:
+            return []
+
         query_embedding = self.model.encode(
             question,
             normalize_embeddings=True
         ).tolist()
 
-        # Apply scheme filtering when a scheme is identified.
-        where_filter = None
+        conditions = []
 
         if detected_scheme:
-            where_filter = {
-                "scheme": detected_scheme
-            }
+            conditions.append(
+                models.FieldCondition(
+                    key="scheme",
+                    match=models.MatchValue(value=detected_scheme)
+                )
+            )
 
-        # Retrieve relevant chunks from ChromaDB.
-        results = self.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=min(self.top_k, self.collection.count()),
-            where=where_filter,
-            include=[
-                "documents",
-                "metadatas",
-                "distances"
-            ]
+        if detected_fact_type:
+            conditions.append(
+                models.FieldCondition(
+                    key="fact_type",
+                    match=models.MatchValue(value=detected_fact_type)
+                )
+            )
+
+        query_filter = (
+            models.Filter(must=conditions)
+            if conditions
+            else None
+        )
+
+        results = self.client.query_points(
+            collection_name=self.collection_name,
+            query=query_embedding,
+            query_filter=query_filter,
+            limit=self.top_k,
+            with_payload=True
         )
 
         retrieved_chunks = []
 
-        if not results["ids"] or not results["ids"][0]:
-            print("No matching records found.")
-            return retrieved_chunks
-
-        # Prepare the retrieved chunks.
-        for index, chunk_id in enumerate(results["ids"][0]):
-
-            metadata = results["metadatas"][0][index]
+        for point in results.points:
+            payload = point.payload or {}
+            metadata = payload.get("metadata", {})
 
             retrieved_chunks.append({
-                "chunk_id": chunk_id,
-                "content": results["documents"][0][index],
+                "chunk_id": payload.get("chunk_id", str(point.id)),
+                "content": payload.get("content", ""),
                 "metadata": metadata,
-                "distance": results["distances"][0][index],
+                "distance": 1 - point.score,
                 "source_url": metadata.get("source_url", ""),
-                "scheme": metadata.get("scheme", ""),
-                "fact_type": metadata.get("fact_type", ""),
+                "scheme": payload.get("scheme", ""),
+                "fact_type": payload.get("fact_type", ""),
             })
-
-        # Prioritize the requested fact type.
-        if detected_fact_type:
-            retrieved_chunks.sort(
-                key=lambda item: (
-                    item["fact_type"] != detected_fact_type,
-                    item["distance"]
-                )
-            )
 
         return retrieved_chunks
 
 
 def main():
-    """Run retrieval tests for all four SBI schemes."""
-
     retriever = Retriever()
 
     test_questions = [
@@ -221,10 +239,11 @@ def main():
         "What is the exit load for SBI Flexicap Fund?",
         "What is the expense ratio of SBI Large Cap Fund?",
         "What is the benchmark of SBI Mid Cap Fund?",
+        "What is the lock-in period for SBI ELSS Tax Saver Fund?",
+        "How can I download my SBI Mutual Fund account statement?",
     ]
 
     for question in test_questions:
-
         print("\n" + "=" * 70)
         print(f"Question: {question}")
         print("=" * 70)
@@ -232,11 +251,10 @@ def main():
         results = retriever.search(question)
 
         if not results:
-            print("No relevant information found.")
+            print("No matching fact found in approved sources.")
             continue
 
         for rank, result in enumerate(results, start=1):
-
             print(f"\n--- Result {rank} ---")
             print(f"Chunk ID: {result['chunk_id']}")
             print(f"Scheme: {result['scheme']}")

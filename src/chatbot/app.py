@@ -1,7 +1,10 @@
 
 import streamlit as st
 
-from src.chatbot.chatbot import SBIChatbot
+from src.chatbot.chatbot import (
+    SBIChatbot,
+    contains_personal_information
+)
 
 
 # Page configuration
@@ -59,6 +62,7 @@ user_question = st.chat_input(
     "Ask a factual question about an SBI mutual fund..."
 )
 
+
 # Use an example question when selected.
 if "selected_question" in st.session_state:
     user_question = st.session_state.pop("selected_question")
@@ -67,41 +71,62 @@ if "selected_question" in st.session_state:
 # Process the user's question.
 if user_question:
 
-    # Display user message.
-    st.session_state["messages"].append({
-        "role": "user",
-        "content": user_question
-    })
+    # Check for sensitive information BEFORE storing or displaying it.
+    if contains_personal_information(user_question):
 
-    with st.chat_message("user"):
-        st.markdown(user_question)
+        privacy_warning = (
+            "For your privacy, please don't enter PAN, Aadhaar, "
+            "bank account numbers, OTPs, email addresses, or phone numbers. "
+            "Your question was not added to the chat history. "
+            "Please try again without personal information."
+        )
 
-    # Generate chatbot answer.
-    with st.chat_message("assistant"):
+        # Store only the generic warning, never the original question.
+        st.session_state["messages"].append({
+            "role": "assistant",
+            "content": privacy_warning
+        })
 
-        with st.spinner("Finding information in approved sources..."):
+        with st.chat_message("assistant"):
+            st.warning(privacy_warning)
 
-            try:
-                chatbot = load_chatbot()
-                answer = chatbot.ask(user_question)
+    else:
 
-                st.markdown(answer)
+        # Display and store only questions that pass the privacy check.
+        st.session_state["messages"].append({
+            "role": "user",
+            "content": user_question
+        })
 
-            except Exception as error:
+        with st.chat_message("user"):
+            st.markdown(user_question)
 
-                answer = (
-                    "Sorry, I couldn't process your question right now. "
-                    "Please try again later."
-                )
+        # Generate chatbot answer.
+        with st.chat_message("assistant"):
 
-                st.error(answer)
-                print(f"Technical error: {error}")
+            with st.spinner(
+                "Finding information in approved sources..."
+            ):
 
-    # Save assistant response.
-    st.session_state["messages"].append({
-        "role": "assistant",
-        "content": answer
-    })
+                try:
+                    chatbot = load_chatbot()
+                    answer = chatbot.ask(user_question)
+
+                    st.markdown(answer)
+
+                except Exception:
+                    answer = (
+                        "Sorry, I couldn't process your question right now. "
+                        "Please try again later."
+                    )
+
+                    st.error(answer)
+
+        # Save assistant response.
+        st.session_state["messages"].append({
+            "role": "assistant",
+            "content": answer
+        })
 
 
 # Footer

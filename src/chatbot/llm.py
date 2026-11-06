@@ -6,6 +6,8 @@ import yaml
 from dotenv import load_dotenv
 from groq import Groq
 
+from src.chatbot.source_dates import get_last_updated_date
+
 
 # Locate the main project directory
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +31,6 @@ class GroqLLM:
     def __init__(self):
 
         config = load_config()
-
         llm_config = config["llm"]
 
         self.model_name = llm_config["model"]
@@ -57,9 +58,14 @@ class GroqLLM:
             raise ValueError("Please provide a valid question.")
 
         if not retrieved_chunks:
-            return (
+            answer = (
                 "I couldn't find sufficient information in the approved "
                 "sources to answer that question."
+            )
+            last_updated = get_last_updated_date()
+            return (
+                f"{answer}\n\n"
+                f"Last updated from sources: {last_updated}"
             )
 
         context_parts = []
@@ -133,9 +139,13 @@ Include one relevant source link for every factual answer.
             max_tokens=300
         )
 
-        answer = response.choices[0].message.content
+        answer = response.choices[0].message.content.strip()
+        last_updated = get_last_updated_date()
 
-        return answer.strip()
+        return (
+            f"{answer}\n\n"
+            f"Last updated from sources: {last_updated}"
+        )
 
 
 def main():

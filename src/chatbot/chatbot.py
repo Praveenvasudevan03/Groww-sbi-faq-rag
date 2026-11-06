@@ -1,6 +1,38 @@
 
+import re
+
 from src.retrieval.retriever import Retriever
 from src.chatbot.llm import GroqLLM
+from src.chatbot.source_dates import get_last_updated_date
+
+
+def contains_personal_information(text):
+    """Detect common formats of sensitive personal information."""
+
+    patterns = [
+        # Indian PAN
+        r"\b[A-Z]{5}[0-9]{4}[A-Z]\b",
+
+        # Aadhaar: 12 digits, optionally separated by spaces
+        r"\b\d{4}[ -]?\d{4}[ -]?\d{4}\b",
+
+        # Email address
+        r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
+
+        # Indian mobile number
+        r"(?<!\d)(?:\+91[- ]?)?[6-9]\d{9}(?!\d)",
+
+        # OTP explicitly labelled, followed by 4–8 digits
+        r"\bOTP\s*(?:is|:|=)?\s*\d{4,8}\b",
+
+        # Bank account number explicitly labelled
+        r"\baccount\s*(?:number|no\.?)\s*(?:is|:|=)?\s*\d{6,18}\b",
+    ]
+
+    return any(
+        re.search(pattern, text, re.IGNORECASE)
+        for pattern in patterns
+    )
 
 
 class SBIChatbot:
@@ -10,38 +42,90 @@ class SBIChatbot:
 
         print("Initializing SBI Mutual Fund FAQ Assistant...")
 
-        # Initialize the retrieval component.
         self.retriever = Retriever()
-
-        # Initialize the Groq LLM component.
         self.llm = GroqLLM()
 
         print("Chatbot initialized successfully!")
 
     def ask(self, question):
-        """Retrieve relevant facts and generate an answer."""
+        """Retrieve relevant facts and generate a safe answer."""
 
         if not isinstance(question, str) or not question.strip():
             return "Please enter a valid question."
 
         question = question.strip()
+        normalized_question = question.lower()
 
-        # Retrieve relevant information from ChromaDB.
-        retrieved_chunks = self.retriever.search(question)
-
-        if not retrieved_chunks:
+        # Guardrail 1: Personal information protection
+        if contains_personal_information(question):
             return (
-                "I couldn't find sufficient information in the "
-                "approved sources to answer that question."
+                "For your privacy and security, please do not share "
+                "PAN, Aadhaar, OTP, bank account numbers, phone numbers "
+                "or email addresses here. I cannot process questions "
+                "containing such information."
             )
 
-        # Generate an answer using the retrieved information.
-        answer = self.llm.generate_answer(
+        # Guardrail 2: Investment advice requests
+        advice_patterns = [
+            r"\bshould i\b.*\b(invest|buy|sell|switch)\b",
+            r"\b(should|shall|can) i (buy|sell|invest|switch)\b",
+            r"\brecommend\b",
+            r"\bwhich fund should i\b",
+            r"\bwhere should i invest\b",
+            r"\bis .* right for me\b",
+        ]
+
+        if any(
+            re.search(pattern, normalized_question)
+            for pattern in advice_patterns
+        ):
+            return (
+                "Sorry, I can provide factual information about SBI "
+                "Mutual Fund schemes, but I cannot provide investment "
+                "advice or buy/sell recommendations.\n\n"
+                f"Last updated from sources: {get_last_updated_date()}"
+            )
+
+        # Guardrail 3: Performance and return questions
+        performance_keywords = [
+            "performance",
+            "past returns",
+            "historical returns",
+            "future returns",
+            "expected returns",
+            "highest returns",
+            "best returns",
+            "return calculation",
+            "calculate returns",
+            "how much return",
+            "how much will i earn",
+            "cagr",
+            "annualized return",
+        ]
+
+        if any(
+            keyword in normalized_question
+            for keyword in performance_keywords
+        ):
+            return (
+                "Sorry, this assistant does not provide fund performance "
+                "claims or return calculations. It is limited to factual "
+                "scheme information from the approved sources.\n\n"
+                f"Last updated from sources: {get_last_updated_date()}"
+            )
+
+        # Retrieve relevant information from Qdrant.
+        retrieved_chunks = self.retriever.search(question)
+
+        # No supported information found.
+        if not retrieved_chunks:
+            return self.llm.generate_answer(question, [])
+
+        # Generate an answer using retrieved information.
+        return self.llm.generate_answer(
             question,
             retrieved_chunks
         )
-
-        return answer
 
 
 def main():
@@ -79,12 +163,11 @@ def main():
             print("\nAssistant:")
             print(answer)
 
-        except Exception as error:
+        except Exception:
             print(
                 "\nAssistant: Sorry, I couldn't process your "
                 "question right now."
             )
-            print(f"Technical details: {error}")
 
 
 if __name__ == "__main__":
