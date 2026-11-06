@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+data/raw/*.txt
+data/raw/manifest.json
+data/processed/*.jsonl
+data/processed/*.csv
+data/chroma/

@@ -1,0 +1,53 @@
+# Problem Statement — Groww SBI Mutual Fund Facts-Only FAQ Assistant
+
+Build a small FAQ assistant that answers facts about mutual fund schemes—such as expense ratio, exit load, minimum SIP, ELSS lock-in, riskometer, benchmark, and statement-download instructions—using only the five official public Groww pages listed below. Every factual answer must include one source link. The assistant must not provide investment advice.
+
+## Who this helps
+- Retail users comparing factual scheme details.
+- Support/content teams answering repetitive mutual-fund questions.
+
+## Approved data sources — exactly these five pages
+1. AMC overview — SBI Mutual Fund: https://groww.in/mutual-funds/amc/sbi-mutual-funds
+2. Large Cap — SBI Large Cap Fund Direct Growth: https://groww.in/mutual-funds/sbi-large-cap-direct-plan-growth
+3. Flexi Cap — SBI Flexicap Fund Direct Growth: https://groww.in/mutual-funds/sbi-flexicap-fund-direct-growth
+4. ELSS — SBI ELSS Tax Saver Fund Direct Growth: https://groww.in/mutual-funds/sbi-elss-tax-saver-fund-direct-growth
+5. Mid Cap — SBI Mid Cap Fund Direct Growth: https://groww.in/mutual-funds/sbi-mid-cap-direct-plan-growth
+
+Do not scrape links internal to these pages and do not crawl any links. Do not use third-party blogs or unapproved pages.
+
+## FAQ assistant requirements (later phase)
+- Answer factual queries only.
+- Include one clear citation link in every factual answer.
+- Keep answers to at most three sentences.
+- Politely refuse opinionated or portfolio questions (for example, “Should I buy/sell?”).
+- Display “Last updated from sources: [date]”.
+- Do not compute or compare returns; if asked about performance, point to an official factsheet only if its URL is present in approved source content.
+
+## Constraints
+- No screenshots of the app backend.
+- No third-party blogs.
+- Do not accept or store PAN, Aadhaar, account numbers, OTPs, email addresses, or phone numbers.
+- No performance claims.
+- UI disclaimer: “Facts-only. No investment advice.”
+- If a fact is missing from retrieved source content, say that it is not available in the approved sources.
+
+## RAG stages
+1. Data loading.
+2. Data chunking; choose and document a strategy after inspecting loaded content.
+3. Embedding with sentence-transformers/all-MiniLM-L6-v2.
+4. ChromaDB vector store.
+5. Retrieval with the same embedding model and vector DB configuration as ingestion.
+6. LLM response; provider/model configurable. Groq is the initial provider; the requested model string is qwen/qwen3.8-27b and must be verified against the model IDs available in the user's Groq account. Future provider options may include Gemini, OpenAI, Anthropic, and Mistral.
+7. Small UI: welcome line, three example questions, and facts-only disclaimer.
+8. Guardrail tests.
+
+## Deliverables
+- Working prototype link or a demo video of no more than three minutes if hosting is unavailable.
+- Source list (CSV/MD) of URLs actually used. The current scope authorizes five source URLs; do not invent additional URLs to satisfy a 15–25 URL target.
+- README with setup, scope, and known limits.
+- Sample Q&A file with 5–10 questions, answers, and links.
+- UI disclaimer snippet.
+- Explicitly stored intermediate data for each RAG stage so the pipeline can be demonstrated.
+
+## Current implementation milestone
+Phase 1 only: fetch the five exact approved URLs, save raw text and a fetch manifest, load the saved text into documents, and persist the loaded-document stage. Do not begin chunking until Phase 1 is verified and the user confirms.
