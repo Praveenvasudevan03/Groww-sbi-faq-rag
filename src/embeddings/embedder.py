@@ -1,10 +1,12 @@
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+import voyageai
 import yaml
-from sentence_transformers import SentenceTransformer
+from dotenv import load_dotenv
 
 
 # Locate the project root directory
@@ -61,45 +63,59 @@ def load_chunks():
 
 
 def generate_embeddings():
-    """Generate and save embeddings for all FAQ chunks."""
+    """Generate and save embeddings using Voyage AI."""
+
+    load_dotenv(PROJECT_ROOT / ".env")
 
     config = load_config()
-
     embedding_config = config["embedding"]
 
     provider = embedding_config["provider"]
     model_name = embedding_config["model"]
+    expected_dimension = int(embedding_config["dimensions"])
 
-    if provider != "sentence-transformers":
-        raise ValueError(
-            f"Unsupported embedding provider: {provider}"
-        )
+    if provider != "voyage":
+        raise ValueError(f"Unsupported embedding provider: {provider}")
 
-    print(f"Loading embedding model: {model_name}")
+    api_key = os.getenv("VOYAGE_API_KEY")
 
-    model = SentenceTransformer(model_name)
+    if not api_key:
+        raise ValueError("VOYAGE_API_KEY is missing from .env")
+
+    client = voyageai.Client(api_key=api_key)
 
     chunks = load_chunks()
 
     print(f"Loaded {len(chunks)} FAQ chunks.")
+    print(f"Embedding model: {model_name}")
 
     texts = [chunk["content"] for chunk in chunks]
 
     print("Generating embeddings...")
 
-    embeddings = model.encode(
-        texts,
-        convert_to_numpy=True,
-        show_progress_bar=True,
+    result = client.embed(
+        texts=texts,
+        model=model_name,
+        input_type="document",
     )
 
-    embedding_dimension = int(embeddings.shape[1])
+    embeddings = result.embeddings
+
+    if len(embeddings) != len(chunks):
+        raise ValueError("Embedding count does not match chunk count.")
+
     embedded_at = datetime.now(timezone.utc).isoformat()
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with open(OUTPUT_PATH, "w", encoding="utf-8") as output_file:
         for chunk, vector in zip(chunks, embeddings):
+
+            if len(vector) != expected_dimension:
+                raise ValueError(
+                    f"Expected {expected_dimension} dimensions, "
+                    f"received {len(vector)} for {chunk['chunk_id']}"
+                )
 
             record = {
                 "chunk_id": chunk["chunk_id"],
@@ -108,9 +124,9 @@ def generate_embeddings():
                 "content": chunk["content"],
                 "metadata": chunk["metadata"],
                 "embedding_model": model_name,
-                "embedding_dimension": embedding_dimension,
+                "embedding_dimension": len(vector),
                 "embedded_at": embedded_at,
-                "embedding": vector.tolist(),
+                "embedding": vector,
             }
 
             output_file.write(
@@ -119,7 +135,7 @@ def generate_embeddings():
 
     print("\nEmbedding generation completed!")
     print(f"Total chunks: {len(chunks)}")
-    print(f"Embedding dimension: {embedding_dimension}")
+    print(f"Embedding dimension: {expected_dimension}")
     print(f"Saved embeddings to: {OUTPUT_PATH}")
 
 

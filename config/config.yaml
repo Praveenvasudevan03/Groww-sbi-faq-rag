@@ -4,12 +4,13 @@ data:
   processed_dir: data/processed
 
 embedding:
-  provider: sentence-transformers
-  model: sentence-transformers/all-MiniLM-L6-v2
+  provider: voyage
+  model: voyage-4-lite
+  dimensions: 1024
 
 vector_store:
   provider: qdrant
-  collection_name: sbi_mutual_funds
+  collection_name: sbi_mutual_funds_voyage
   url_env: QDRANT_URL
   api_key_env: QDRANT_API_KEY
 

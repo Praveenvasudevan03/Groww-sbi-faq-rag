@@ -2,17 +2,20 @@
 import os
 from pathlib import Path
 
+import voyageai
 import yaml
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient, models
-from sentence_transformers import SentenceTransformer
 
 
+# Locate project directory
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
 
 def load_config():
+    """Load project configuration."""
+
     config_path = PROJECT_ROOT / "config" / "config.yaml"
 
     with config_path.open("r", encoding="utf-8") as file:
@@ -30,26 +33,41 @@ class Retriever:
         retrieval_config = config["retrieval"]
 
         self.model_name = embedding_config["model"]
+        self.embedding_dimension = int(
+            embedding_config["dimensions"]
+        )
         self.top_k = int(retrieval_config["top_k"])
         self.collection_name = vector_config["collection_name"]
 
-        url = os.getenv(vector_config["url_env"])
-        api_key = os.getenv(vector_config["api_key_env"])
+        # Voyage AI credentials
+        api_key = os.getenv("VOYAGE_API_KEY")
 
-        if not url or not api_key:
+        if not api_key:
             raise ValueError(
-                "Qdrant credentials are missing from the .env file."
+                "VOYAGE_API_KEY is missing from environment variables."
             )
 
-        print(f"Loading embedding model: {self.model_name}")
-        self.model = SentenceTransformer(self.model_name)
+        self.embedding_client = voyageai.Client(api_key=api_key)
+
+        # Qdrant Cloud credentials
+        url = os.getenv(vector_config["url_env"])
+        qdrant_api_key = os.getenv(vector_config["api_key_env"])
+
+        if not url or not qdrant_api_key:
+            raise ValueError(
+                "Qdrant credentials are missing from environment variables."
+            )
+
+        print("Using Voyage AI embeddings.")
+        print(f"Embedding model: {self.model_name}")
+        print(f"Embedding dimensions: {self.embedding_dimension}")
 
         print("Connecting to Qdrant Cloud...")
 
         self.client = QdrantClient(
             url=url,
-            api_key=api_key,
-            timeout=60
+            api_key=qdrant_api_key,
+            timeout=30
         )
 
         if not self.client.collection_exists(self.collection_name):
@@ -59,11 +77,46 @@ class Retriever:
 
         info = self.client.get_collection(self.collection_name)
 
-        if info.points_count == 0:
+        if not info.points_count:
             raise ValueError("The Qdrant collection is empty.")
+
+        actual_dimension = info.config.params.vectors.size
+
+        if actual_dimension != self.embedding_dimension:
+            raise ValueError(
+                f"Qdrant dimension mismatch. "
+                f"Expected {self.embedding_dimension}, "
+                f"but collection has {actual_dimension}. "
+                "Upload the new embeddings before retrieval."
+            )
 
         print(f"Connected to collection: {self.collection_name}")
         print(f"Available records: {info.points_count}")
+
+    def create_query_embedding(self, question):
+        """Generate a 1024-dimensional Voyage AI query embedding."""
+
+        try:
+            result = self.embedding_client.embed(
+                texts=[question],
+                model=self.model_name,
+                input_type="query"
+            )
+
+            embedding = result.embeddings[0]
+
+        except Exception as error:
+            raise RuntimeError(
+                f"Voyage AI embedding request failed: {error}"
+            ) from error
+
+        if len(embedding) != self.embedding_dimension:
+            raise ValueError(
+                f"Expected {self.embedding_dimension} embedding dimensions, "
+                f"but received {len(embedding)}."
+            )
+
+        return [float(value) for value in embedding]
 
     def detect_scheme(self, question):
         question_lower = question.lower()
@@ -150,6 +203,8 @@ class Retriever:
         return None
 
     def search(self, question):
+        """Search Qdrant for relevant FAQ chunks."""
+
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Please provide a non-empty question.")
 
@@ -161,8 +216,6 @@ class Retriever:
         print(f"Detected scheme: {detected_scheme or 'All schemes'}")
         print(f"Detected fact type: {detected_fact_type or 'General search'}")
 
-        # If a specific fact type is not present in our dataset,
-        # do not retrieve unrelated fact chunks.
         supported_fact_types = {
             "expense_ratio",
             "exit_load",
@@ -172,13 +225,14 @@ class Retriever:
             "risk_description",
         }
 
-        if detected_fact_type and detected_fact_type not in supported_fact_types:
+        # Do not retrieve unsupported facts.
+        if (
+            detected_fact_type
+            and detected_fact_type not in supported_fact_types
+        ):
             return []
 
-        query_embedding = self.model.encode(
-            question,
-            normalize_embeddings=True
-        ).tolist()
+        query_embedding = self.create_query_embedding(question)
 
         conditions = []
 

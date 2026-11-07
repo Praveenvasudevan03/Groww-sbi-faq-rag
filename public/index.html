@@ -1,0 +1,63 @@
+
+<script>
+    const messages = document.getElementById("messages");
+    const questionInput = document.getElementById("question");
+    const sendButton = document.getElementById("send-button");
+    const chatForm = document.getElementById("chat-form");
+  
+    function addMessage(text, type) {
+      const message = document.createElement("div");
+      message.className = "message " + type;
+      message.textContent = text;
+      messages.appendChild(message);
+      message.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  
+    function useExample(question) {
+      questionInput.value = question;
+      questionInput.focus();
+    }
+  
+    chatForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+  
+      const question = questionInput.value.trim();
+  
+      if (!question) return;
+  
+      addMessage(question, "user");
+  
+      questionInput.value = "";
+      sendButton.disabled = true;
+      sendButton.textContent = "Thinking...";
+  
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ question: question })
+        });
+  
+        const data = await response.json();
+  
+        if (!response.ok) {
+          throw new Error(data.detail || "Unable to process your question.");
+        }
+  
+        addMessage(data.answer, "assistant");
+  
+      } catch (error) {
+        addMessage(
+          error.message || "Sorry, something went wrong. Please try again.",
+          "assistant"
+        );
+      } finally {
+        sendButton.disabled = false;
+        sendButton.textContent = "Send";
+        questionInput.focus();
+      }
+    });
+  </script>
+  

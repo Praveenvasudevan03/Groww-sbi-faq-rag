@@ -1,7 +1,6 @@
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from src.chatbot.chatbot import SBIChatbot
+from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="Groww SBI Mutual Fund FAQ API",
@@ -9,7 +8,6 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Initialize the chatbot once when the application loads.
 chatbot = None
 
 
@@ -17,13 +15,14 @@ def get_chatbot():
     global chatbot
 
     if chatbot is None:
+        from src.chatbot.chatbot import SBIChatbot
         chatbot = SBIChatbot()
 
     return chatbot
 
 
 class ChatRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=1000)
 
 
 class ChatResponse(BaseModel):
@@ -56,10 +55,10 @@ def chat(request: ChatRequest):
     try:
         bot = get_chatbot()
         answer = bot.ask(question)
-
         return ChatResponse(answer=answer)
 
     except Exception:
+        # Avoid exposing credentials or internal errors to users.
         raise HTTPException(
             status_code=500,
             detail="Sorry, I couldn't process your question right now."

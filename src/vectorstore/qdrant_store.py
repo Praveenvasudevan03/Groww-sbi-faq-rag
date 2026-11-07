@@ -38,9 +38,11 @@ def load_embeddings():
     records = []
 
     with embeddings_path.open("r", encoding="utf-8") as file:
-        for line in file:
-            if line.strip():
-                records.append(json.loads(line))
+        for line_number, line in enumerate(file, start=1):
+            if not line.strip():
+                continue
+
+            records.append(json.loads(line))
 
     if not records:
         raise ValueError("No embeddings found.")
@@ -62,6 +64,7 @@ def validate_records(records, expected_dimension):
             "metadata",
             "embedding",
             "embedding_dimension",
+            "embedding_model",
         ]
 
         for field in required_fields:
@@ -79,14 +82,27 @@ def validate_records(records, expected_dimension):
 
         seen_ids.add(chunk_id)
 
-        if len(record["embedding"]) != expected_dimension:
+        vector = record["embedding"]
+
+        if len(vector) != expected_dimension:
             raise ValueError(
-                f"Incorrect embedding dimension for {chunk_id}"
+                f"Incorrect vector dimension for {chunk_id}. "
+                f"Expected {expected_dimension}, got {len(vector)}."
             )
 
         if record["embedding_dimension"] != expected_dimension:
             raise ValueError(
-                f"Incorrect recorded dimension for {chunk_id}"
+                f"Incorrect recorded dimension for {chunk_id}."
+            )
+
+        if not all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and __import__("math").isfinite(value)
+            for value in vector
+        ):
+            raise ValueError(
+                f"Invalid numeric values in embedding for {chunk_id}."
             )
 
         if not record["metadata"].get("source_url"):
@@ -95,6 +111,7 @@ def validate_records(records, expected_dimension):
             )
 
     print(f"Validated {len(records)} embedding records.")
+    print(f"Expected vector dimension: {expected_dimension}")
 
     return True
 
@@ -110,8 +127,10 @@ def main():
     collection_name = vector_config["collection_name"]
 
     expected_dimension = int(
-        config["embedding"].get("dimension", 384)
+        embedding_config["dimensions"]
     )
+
+    embedding_model = embedding_config["model"]
 
     url = os.getenv(vector_config["url_env"])
     api_key = os.getenv(vector_config["api_key_env"])
@@ -123,21 +142,48 @@ def main():
 
     records = load_embeddings()
 
+    # Validate all records before connecting or modifying Qdrant
     validate_records(records, expected_dimension)
 
-    # Connect to Qdrant Cloud
+    # Ensure every record uses the configured embedding model
+    for record in records:
+        if record["embedding_model"] != embedding_model:
+            raise ValueError(
+                f"Embedding model mismatch for {record['chunk_id']}. "
+                f"Expected {embedding_model}, "
+                f"got {record['embedding_model']}."
+            )
+
+    print("\nConnecting to Qdrant Cloud...")
+
     client = QdrantClient(
         url=url,
         api_key=api_key,
         timeout=60
     )
 
-    # Delete existing collection before a full re-upload
+    # Check whether the collection already exists
     if client.collection_exists(collection_name):
+
+        confirmation = input(
+            f"\nWARNING: This will delete the existing collection "
+            f"'{collection_name}' and its vectors.\n"
+            "Type DELETE to continue: "
+        )
+
+        if confirmation != "DELETE":
+            raise RuntimeError(
+                "Upload cancelled. Existing Qdrant collection "
+                "was preserved."
+            )
+
         print(f"Deleting existing collection: {collection_name}")
+
         client.delete_collection(collection_name)
 
-    # Create collection
+    # Create new collection with the configured vector dimension
+    print("\nCreating Qdrant collection...")
+
     client.create_collection(
         collection_name=collection_name,
         vectors_config=models.VectorParams(
@@ -177,7 +223,7 @@ def main():
             )
         )
 
-        # Keep all original fields except the embedding vector
+        # Preserve all original fields except the embedding vector
         payload = {
             key: value
             for key, value in record.items()
@@ -193,6 +239,8 @@ def main():
         )
 
     # Upload points
+    print(f"\nUploading {len(points)} vectors...")
+
     client.upsert(
         collection_name=collection_name,
         points=points,
@@ -202,10 +250,23 @@ def main():
     # Verify upload
     info = client.get_collection(collection_name)
 
+    if info.points_count != len(records):
+        raise RuntimeError(
+            f"Upload verification failed. "
+            f"Expected {len(records)} points, "
+            f"found {info.points_count}."
+        )
+
+    if info.config.params.vectors.size != expected_dimension:
+        raise RuntimeError(
+            "Qdrant collection dimension verification failed."
+        )
+
     print("\nQdrant Cloud upload successful!")
     print(f"Collection: {collection_name}")
     print(f"Records uploaded: {info.points_count}")
     print(f"Vector dimensions: {expected_dimension}")
+    print(f"Embedding model: {embedding_model}")
     print("Payload indexes: scheme, fact_type")
 
 
