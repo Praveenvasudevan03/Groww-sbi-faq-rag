@@ -1,5 +1,8 @@
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 app = FastAPI(
@@ -29,19 +32,34 @@ class ChatResponse(BaseModel):
     answer: str
 
 
+# Serve the frontend homepage
 @app.get("/")
 def home():
-    return {
-        "message": "Groww SBI Mutual Fund FAQ API is running",
-        "status": "success"
-    }
+    html_file = (
+        Path(__file__).resolve().parent.parent
+        / "public"
+        / "index.html"
+    )
+
+    if not html_file.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Homepage file not found."
+        )
+
+    return FileResponse(
+        path=html_file,
+        media_type="text/html"
+    )
 
 
+# Backend health check
 @app.get("/api/health")
 def health():
     return {"status": "healthy"}
 
 
+# Chat endpoint
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     question = request.question.strip()
@@ -55,10 +73,11 @@ def chat(request: ChatRequest):
     try:
         bot = get_chatbot()
         answer = bot.ask(question)
+
         return ChatResponse(answer=answer)
 
     except Exception:
-        # Avoid exposing credentials or internal errors to users.
+        # Do not expose credentials or internal errors.
         raise HTTPException(
             status_code=500,
             detail="Sorry, I couldn't process your question right now."

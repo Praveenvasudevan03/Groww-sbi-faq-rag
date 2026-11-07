@@ -4,29 +4,16 @@
     "builds": [
       {
         "src": "api/index.py",
-        "use": "@vercel/python"
-      },
-      {
-        "src": "public/**",
-        "use": "@vercel/static"
+        "use": "@vercel/python",
+        "config": {
+          "includeFiles": "public/**"
+        }
       }
     ],
     "routes": [
       {
-        "src": "/api/(.*)",
-        "dest": "api/index.py"
-      },
-      {
-        "src": "/docs",
-        "dest": "api/index.py"
-      },
-      {
-        "src": "/openapi.json",
-        "dest": "api/index.py"
-      },
-      {
         "src": "/(.*)",
-        "dest": "/public/$1"
+        "dest": "api/index.py"
       }
     ]
   }
