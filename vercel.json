@@ -17,9 +17,16 @@
         "dest": "api/index.py"
       },
       {
+        "src": "/docs",
+        "dest": "api/index.py"
+      },
+      {
+        "src": "/openapi.json",
+        "dest": "api/index.py"
+      },
+      {
         "src": "/(.*)",
-        "dest": "/public/$1",
-        "continue": true
+        "dest": "/public/$1"
       }
     ]
   }
