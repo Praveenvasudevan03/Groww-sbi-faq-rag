@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
+from fastembed import TextEmbedding
 from qdrant_client import QdrantClient, models
 
 
@@ -20,22 +21,31 @@ def load_config():
 
 
 class Retriever:
-    """Retrieve FAQ facts from Qdrant without external embeddings."""
+    """Retrieve FAQ facts using FastEmbed and Qdrant vector search."""
 
     def __init__(self):
         config = load_config()
 
         vector_config = config["vector_store"]
+        embedding_config = config["embedding"]
         retrieval_config = config["retrieval"]
 
         self.top_k = int(retrieval_config["top_k"])
         self.collection_name = vector_config["collection_name"]
+        self.embedding_model_name = embedding_config["model"]
+        self.expected_dimension = int(embedding_config["dimensions"])
 
         url = os.getenv(vector_config["url_env"])
         qdrant_api_key = os.getenv(vector_config["api_key_env"])
 
         if not url or not qdrant_api_key:
             raise ValueError("Qdrant credentials are missing.")
+
+        print("Loading FastEmbed model...")
+
+        self.embedding_model = TextEmbedding(
+            model_name=self.embedding_model_name
+        )
 
         print("Connecting to Qdrant Cloud...")
 
@@ -55,9 +65,19 @@ class Retriever:
         if not info.points_count:
             raise ValueError("The Qdrant collection is empty.")
 
+        actual_dimension = info.config.params.vectors.size
+
+        if actual_dimension != self.expected_dimension:
+            raise ValueError(
+                f"Qdrant dimension mismatch. Expected "
+                f"{self.expected_dimension}, got {actual_dimension}."
+            )
+
         print(f"Connected to collection: {self.collection_name}")
         print(f"Available records: {info.points_count}")
-        print("Using local keyword-based retrieval. No Voyage API required.")
+        print(f"Embedding model: {self.embedding_model_name}")
+        print(f"Vector dimensions: {self.expected_dimension}")
+        print("Using semantic vector retrieval.")
 
     def detect_scheme(self, question):
         question_lower = question.lower()
@@ -121,12 +141,8 @@ class Retriever:
 
         return None
 
-    @staticmethod
-    def tokenize(text):
-        return set(re.findall(r"[a-z0-9]+", text.lower()))
-
     def search(self, question):
-        """Retrieve matching records using metadata and keyword overlap."""
+        """Embed the question and retrieve the closest FAQ vectors."""
 
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Please provide a non-empty question.")
@@ -151,6 +167,16 @@ class Retriever:
         if detected_fact_type and detected_fact_type not in supported_fact_types:
             return []
 
+        query_vector = list(
+            self.embedding_model.query_embed(question)
+        )[0].tolist()
+
+        if len(query_vector) != self.expected_dimension:
+            raise ValueError(
+                f"Query vector dimension mismatch. Expected "
+                f"{self.expected_dimension}, got {len(query_vector)}."
+            )
+
         conditions = []
 
         if detected_scheme:
@@ -174,15 +200,15 @@ class Retriever:
             if conditions else None
         )
 
-        results, _ = self.client.scroll(
+        results = self.client.query_points(
             collection_name=self.collection_name,
-            scroll_filter=query_filter,
-            limit=100,
+            query=query_vector,
+            query_filter=query_filter,
+            limit=self.top_k,
             with_payload=True,
             with_vectors=False
-        )
+        ).points
 
-        question_tokens = self.tokenize(question)
         ranked_chunks = []
 
         for point in results:
@@ -193,34 +219,17 @@ class Retriever:
             scheme = payload.get("scheme", "")
             fact_type = payload.get("fact_type", "")
 
-            searchable_text = " ".join([
-                content,
-                scheme,
-                fact_type,
-                str(metadata)
-            ])
-
-            content_tokens = self.tokenize(searchable_text)
-            overlap = len(question_tokens & content_tokens)
-
-            ranked_chunks.append((overlap, {
+            ranked_chunks.append({
                 "chunk_id": payload.get("chunk_id", str(point.id)),
                 "content": content,
                 "metadata": metadata,
-                "distance": 1.0 - (
-                    overlap / max(len(question_tokens), 1)
-                ),
+                "distance": 1.0 - float(point.score),
                 "source_url": metadata.get("source_url", ""),
                 "scheme": scheme,
                 "fact_type": fact_type,
-            }))
+            })
 
-        ranked_chunks.sort(key=lambda item: item[0], reverse=True)
-
-        return [
-            chunk for score, chunk in ranked_chunks[:self.top_k]
-            if score > 0
-        ]
+        return ranked_chunks
 
 
 def main():
@@ -249,6 +258,7 @@ def main():
             print(f"\nScheme: {result['scheme']}")
             print(f"Fact type: {result['fact_type']}")
             print(f"Content: {result['content']}")
+            print(f"Similarity distance: {result['distance']:.4f}")
             print(f"Source: {result['source_url']}")
 
 

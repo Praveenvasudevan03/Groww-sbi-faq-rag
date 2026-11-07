@@ -35,6 +35,18 @@ def contains_personal_information(text):
     )
 
 
+def split_questions(text):
+    """Split a message into separate questions."""
+
+    questions = re.split(r"(?<=[?])\s+|\n+", text)
+
+    return [
+        question.strip()
+        for question in questions
+        if question.strip()
+    ]
+
+
 class SBIChatbot:
     """Connect retrieval and LLM generation into one chatbot."""
 
@@ -47,8 +59,18 @@ class SBIChatbot:
 
         print("Chatbot initialized successfully!")
 
+    def ask_single_question(self, question):
+        """Retrieve facts and generate an answer for one question."""
+
+        retrieved_chunks = self.retriever.search(question)
+
+        return self.llm.generate_answer(
+            question,
+            retrieved_chunks
+        )
+
     def ask(self, question):
-        """Retrieve relevant facts and generate a safe answer."""
+        """Handle one or multiple questions with safety guardrails."""
 
         if not isinstance(question, str) or not question.strip():
             return "Please enter a valid question."
@@ -114,18 +136,33 @@ class SBIChatbot:
                 f"Last updated from sources: {get_last_updated_date()}"
             )
 
-        # Retrieve relevant information from Qdrant.
-        retrieved_chunks = self.retriever.search(question)
+        # Split the message into separate questions.
+        questions = split_questions(question)
 
-        # No supported information found.
-        if not retrieved_chunks:
-            return self.llm.generate_answer(question, [])
+        # Maximum of three questions per message.
+        if len(questions) > 3:
+            return (
+                "Please ask a maximum of 3 questions in one message. "
+                "You can send the remaining questions separately."
+            )
 
-        # Generate an answer using retrieved information.
-        return self.llm.generate_answer(
-            question,
-            retrieved_chunks
-        )
+        # Handle a single question.
+        if len(questions) == 1:
+            return self.ask_single_question(questions[0])
+
+        # Handle multiple questions separately.
+        answers = []
+
+        for index, individual_question in enumerate(questions, start=1):
+
+            answer = self.ask_single_question(individual_question)
+
+            answers.append(
+                f"Question {index}: {individual_question}\n\n"
+                f"Answer:\n{answer}"
+            )
+
+        return "\n\n" + "\n\n".join(answers)
 
 
 def main():
@@ -142,7 +179,8 @@ def main():
     print("2. What is the exit load for SBI Flexicap Fund?")
     print("3. What is the expense ratio of SBI Large Cap Fund?")
 
-    print("\nFacts-only. No investment advice.")
+    print("\nYou can ask up to 3 questions in one message.")
+    print("Facts-only. No investment advice.")
     print("\nType 'exit' to close the assistant.")
 
     while True:

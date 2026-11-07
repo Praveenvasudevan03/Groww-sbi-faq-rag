@@ -1,4 +1,3 @@
-
 fastapi
 uvicorn
 groq
@@ -7,3 +6,4 @@ python-dotenv
 PyYAML
 requests
 pydantic
+fastembed

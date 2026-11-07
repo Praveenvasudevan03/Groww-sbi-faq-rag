@@ -6,13 +6,13 @@ data:
   processed_dir: data/processed
 
 embedding:
-  provider: local
-  model: keyword_matching
-  dimensions: 0
+  provider: fastembed
+  model: sentence-transformers/all-MiniLM-L6-v2
+  dimensions: 384
 
 vector_store:
   provider: qdrant
-  collection_name: sbi_mutual_funds_voyage
+  collection_name: sbi_mutual_funds_minilm_384
   url_env: QDRANT_URL
   api_key_env: QDRANT_API_KEY
 
