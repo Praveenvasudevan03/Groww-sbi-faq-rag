@@ -1,63 +1,258 @@
 
-<script>
-    const messages = document.getElementById("messages");
-    const questionInput = document.getElementById("question");
-    const sendButton = document.getElementById("send-button");
-    const chatForm = document.getElementById("chat-form");
-  
-    function addMessage(text, type) {
-      const message = document.createElement("div");
-      message.className = "message " + type;
-      message.textContent = text;
-      messages.appendChild(message);
-      message.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  
-    function useExample(question) {
-      questionInput.value = question;
-      questionInput.focus();
-    }
-  
-    chatForm.addEventListener("submit", async function(event) {
-      event.preventDefault();
-  
-      const question = questionInput.value.trim();
-  
-      if (!question) return;
-  
-      addMessage(question, "user");
-  
-      questionInput.value = "";
-      sendButton.disabled = true;
-      sendButton.textContent = "Thinking...";
-  
-      try {
-        const response = await fetch("/api/chat", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ question: question })
-        });
-  
-        const data = await response.json();
-  
-        if (!response.ok) {
-          throw new Error(data.detail || "Unable to process your question.");
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Groww SBI Mutual Fund FAQ Assistant</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
         }
-  
-        addMessage(data.answer, "assistant");
-  
-      } catch (error) {
-        addMessage(
-          error.message || "Sorry, something went wrong. Please try again.",
-          "assistant"
-        );
-      } finally {
-        sendButton.disabled = false;
-        sendButton.textContent = "Send";
-        questionInput.focus();
-      }
-    });
-  </script>
-  
+
+        body {
+            margin: 0;
+            padding: 30px 16px;
+            font-family: Arial, sans-serif;
+            background: #f5f7f6;
+            color: #222;
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 30px auto;
+            padding: 28px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 3px 18px rgba(0, 0, 0, 0.07);
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #00a86b;
+            font-size: 27px;
+        }
+
+        .welcome {
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .disclaimer {
+            margin: 20px 0;
+            padding: 12px;
+            background: #fff8e7;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .examples {
+            margin: 22px 0;
+        }
+
+        .examples button {
+            display: block;
+            width: 100%;
+            margin: 9px 0;
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .examples button:hover {
+            border-color: #00a86b;
+            background: #f3fff9;
+        }
+
+        #messages {
+            margin: 20px 0;
+        }
+
+        .message {
+            margin: 12px 0;
+            padding: 12px;
+            border-radius: 9px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .user {
+            background: #e7f5ed;
+            text-align: right;
+        }
+
+        .assistant {
+            background: #f1f2f3;
+        }
+
+        #chat-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        #question {
+            flex: 1;
+            min-width: 0;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        #send-button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #00a86b;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        #send-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 19px;
+            }
+
+            h1 {
+                font-size: 23px;
+            }
+
+            #chat-form {
+                flex-direction: column;
+            }
+
+            #send-button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+        <h1>Groww SBI Mutual Fund FAQ Assistant</h1>
+
+        <p class="welcome">
+            Welcome! Ask me factual questions about SBI Mutual Fund schemes.
+            I can help you find scheme details from the approved Groww sources.
+        </p>
+
+        <div class="disclaimer">
+            Facts-only. No investment advice.
+        </div>
+
+        <section class="examples">
+            <h3>Try asking:</h3>
+
+            <button type="button"
+                onclick="useExample('What is the expense ratio of SBI Flexicap Fund?')">
+                What is the expense ratio of SBI Flexicap Fund?
+            </button>
+
+            <button type="button"
+                onclick="useExample('What is the minimum SIP amount for SBI ELSS Tax Saver Fund?')">
+                What is the minimum SIP amount for SBI ELSS Tax Saver Fund?
+            </button>
+
+            <button type="button"
+                onclick="useExample('What is the exit load of SBI Large Cap Fund?')">
+                What is the exit load of SBI Large Cap Fund?
+            </button>
+        </section>
+
+        <div id="messages" aria-live="polite"></div>
+
+        <form id="chat-form">
+            <input
+                type="text"
+                id="question"
+                placeholder="Ask your question..."
+                maxlength="1000"
+                required
+            >
+
+            <button type="submit" id="send-button">Send</button>
+        </form>
+    </main>
+
+    <script>
+        const messages = document.getElementById("messages");
+        const questionInput = document.getElementById("question");
+        const sendButton = document.getElementById("send-button");
+        const chatForm = document.getElementById("chat-form");
+
+        function addMessage(text, type) {
+            const message = document.createElement("div");
+            message.className = "message " + type;
+            message.textContent = text;
+            messages.appendChild(message);
+            message.scrollIntoView({
+                behavior: "smooth",
+                block: "nearest"
+            });
+        }
+
+        function useExample(question) {
+            questionInput.value = question;
+            questionInput.focus();
+        }
+
+        chatForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const question = questionInput.value.trim();
+
+            if (!question) return;
+
+            addMessage(question, "user");
+
+            questionInput.value = "";
+            sendButton.disabled = true;
+            sendButton.textContent = "Thinking...";
+
+            try {
+                const response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Unable to process your question."
+                    );
+                }
+
+                addMessage(data.answer, "assistant");
+
+            } catch (error) {
+                addMessage(
+                    error.message || "Sorry, something went wrong. Please try again.",
+                    "assistant"
+                );
+            } finally {
+                sendButton.disabled = false;
+                sendButton.textContent = "Send";
+                questionInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>
