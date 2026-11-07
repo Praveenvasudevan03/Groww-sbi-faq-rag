@@ -2,257 +2,724 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Groww SBI Mutual Fund FAQ Assistant</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>SBI Mutual Fund FAQ Assistant</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-        body {
-            margin: 0;
-            padding: 30px 16px;
-            font-family: Arial, sans-serif;
-            background: #f5f7f6;
-            color: #222;
-        }
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #087f5b;
+      --on-primary: #ffffff;
+      --primary-container: #b9f1d9;
+      --on-primary-container: #002117;
+      --background: #f7f8fa;
+      --surface: #ffffff;
+      --surface-low: #f1f3f5;
+      --surface-high: #e9edf0;
+      --text: #191c1b;
+      --muted: #5e6562;
+      --outline: #c4ccc7;
+      --radius-small: 12px;
+      --radius-medium: 18px;
+      --radius-large: 28px;
+    }
 
-        .container {
-            max-width: 760px;
-            margin: 30px auto;
-            padding: 28px;
-            background: white;
-            border-radius: 14px;
-            box-shadow: 0 3px 18px rgba(0, 0, 0, 0.07);
-        }
+    * { box-sizing: border-box; }
 
-        h1 {
-            margin-top: 0;
-            color: #00a86b;
-            font-size: 27px;
-        }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--text);
+      font-family: Roboto, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
 
-        .welcome {
-            line-height: 1.6;
-            color: #555;
-        }
+    button, input { font: inherit; }
 
-        .disclaimer {
-            margin: 20px 0;
-            padding: 12px;
-            background: #fff8e7;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: bold;
-        }
+    /* Keep keyboard focus indicators on buttons and links,
+       but remove the extra rectangle around the input. */
+    button:focus-visible, a:focus-visible {
+      outline: 3px solid #78b9a3;
+      outline-offset: 3px;
+    }
 
-        .examples {
-            margin: 22px 0;
-        }
+    .app-bar {
+      height: 72px;
+      padding: 0 clamp(16px, 5vw, 64px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--surface);
+      border-bottom: 1px solid #e4e8e5;
+    }
 
-        .examples button {
-            display: block;
-            width: 100%;
-            margin: 9px 0;
-            padding: 12px;
-            text-align: left;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            background: white;
-            cursor: pointer;
-            font-size: 14px;
-        }
+    .brands {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+    }
 
-        .examples button:hover {
-            border-color: #00a86b;
-            background: #f3fff9;
-        }
+    .groww-brand {
+      display: inline-flex;
+      align-items: center;
+      min-width: 84px;
+      min-height: 42px;
+    }
 
-        #messages {
-            margin: 20px 0;
-        }
+    .groww-logo {
+      display: block;
+      width: 90px;
+      height: 42px;
+      object-fit: contain;
+      object-position: left center;
+    }
 
-        .message {
-            margin: 12px 0;
-            padding: 12px;
-            border-radius: 9px;
-            line-height: 1.6;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
+    .groww-wordmark {
+      display: none;
+      color: #00b386;
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: -1.5px;
+    }
 
-        .user {
-            background: #e7f5ed;
-            text-align: right;
-        }
+    .brand-divider {
+      height: 30px;
+      width: 1px;
+      background: var(--outline);
+    }
 
-        .assistant {
-            background: #f1f2f3;
-        }
+    .sbi-logo {
+      display: block;
+      width: 82px;
+      height: 42px;
+      object-fit: contain;
+    }
 
-        #chat-form {
-            display: flex;
-            gap: 10px;
-        }
+    .project-chip {
+      flex-shrink: 0;
+      padding: 8px 13px;
+      border-radius: 100px;
+      background: var(--surface-low);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
 
-        #question {
-            flex: 1;
-            min-width: 0;
-            padding: 13px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 15px;
-        }
+    .main {
+      width: min(920px, calc(100% - 32px));
+      margin: 42px auto 56px;
+    }
 
-        #send-button {
-            padding: 12px 20px;
-            border: none;
-            border-radius: 8px;
-            background: #00a86b;
-            color: white;
-            font-size: 15px;
-            cursor: pointer;
-        }
+    .intro {
+      margin: 0 auto 28px;
+      text-align: center;
+    }
 
-        #send-button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
+    .overline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      margin-bottom: 16px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .4px;
+    }
 
-        @media (max-width: 480px) {
-            .container {
-                padding: 19px;
-            }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
 
-            h1 {
-                font-size: 23px;
-            }
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.15;
+      letter-spacing: -1.1px;
+      font-weight: 600;
+    }
 
-            #chat-form {
-                flex-direction: column;
-            }
+    .subtitle {
+      max-width: 590px;
+      margin: 15px auto 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.65;
+    }
 
-            #send-button {
-                width: 100%;
-            }
-        }
-    </style>
+    .notice {
+      max-width: 680px;
+      margin: 20px auto 0;
+      padding: 13px 16px;
+      border-radius: var(--radius-small);
+      background: #e9f4ee;
+      color: #244d3c;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .chat-card {
+      background: var(--surface);
+      border: 1px solid #e1e6e2;
+      border-radius: var(--radius-large);
+      overflow: hidden;
+    }
+
+    .chat-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 24px;
+      border-bottom: 1px solid #e5e9e6;
+    }
+
+    .assistant-icon {
+      width: 46px;
+      height: 46px;
+      flex: 0 0 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 25px;
+      font-weight: 700;
+    }
+
+    .chat-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .chat-caption {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chat-body {
+      padding: 24px;
+    }
+
+    #messages {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .message {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .message.user {
+      justify-content: flex-end;
+    }
+
+    .mini-avatar {
+      flex: 0 0 32px;
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .bubble {
+      max-width: min(660px, 88%);
+      padding: 15px 17px;
+      border-radius: 5px 20px 20px 20px;
+      background: var(--surface-low);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.75;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .bubble a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+      overflow-wrap: anywhere;
+    }
+
+    .message.user .bubble {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-radius: 20px 5px 20px 20px;
+    }
+
+    .suggestion-heading {
+      margin: 28px 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .suggestion {
+      min-height: 42px;
+      padding: 10px 16px;
+      border: 1px solid var(--outline);
+      border-radius: 100px;
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background .15s ease;
+    }
+
+    .suggestion:hover {
+      background: #edf7f1;
+    }
+
+    .suggestion:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .composer-area {
+      padding: 18px 24px 20px;
+      background: #fbfcfb;
+      border-top: 1px solid #e5e9e6;
+    }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px 5px 18px;
+      border: 1px solid var(--outline);
+      border-radius: 100px;
+      background: var(--surface);
+      transition: border-color .15s, box-shadow .15s;
+    }
+
+    .composer:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(8,127,91,.12);
+    }
+
+    .question {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      padding: 12px 0;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .question::placeholder { color: #737b76; }
+
+    .send {
+      min-height: 46px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 100px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    .send:hover { background: #066b4e; }
+    .send:disabled { opacity: .55; cursor: wait; }
+
+    .helper {
+      margin: 11px 8px 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .typing {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 20px;
+    }
+
+    .typing span {
+      width: 7px;
+      height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: pulse 1s infinite ease-in-out;
+    }
+
+    .typing span:nth-child(2) { animation-delay: .15s; }
+    .typing span:nth-child(3) { animation-delay: .3s; }
+
+    @keyframes pulse {
+      0%, 60%, 100% { opacity: .45; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-4px); }
+    }
+
+    .footer {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.8;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .app-bar {
+        height: 64px;
+        padding: 0 16px;
+        gap: 8px;
+      }
+
+      .brands { gap: 11px; }
+      .groww-logo { width: 78px; }
+      .sbi-logo { width: 66px; height: 36px; }
+      .groww-brand { min-width: 76px; }
+      .project-chip { font-size: 11px; padding: 7px 10px; }
+
+      .main { margin-top: 30px; }
+      .subtitle { font-size: 14px; }
+      .chat-top { padding: 16px; }
+      .chat-body { padding: 18px 15px; }
+      .composer-area { padding: 14px 12px 16px; }
+      .bubble { max-width: 90%; padding: 12px 14px; }
+      .suggestion { font-size: 12px; padding: 9px 13px; }
+      .send { padding: 0 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
 </head>
 
 <body>
-    <main class="container">
-        <h1>Groww SBI Mutual Fund FAQ Assistant</h1>
+  <header class="app-bar">
+    <div class="brands">
+      <div class="groww-brand">
+        <img
+          id="groww-logo"
+          class="groww-logo"
+          src="/groww-logo.webp"
+          alt="Groww"
+        >
+        <span id="groww-wordmark" class="groww-wordmark">groww</span>
+      </div>
 
-        <p class="welcome">
-            Welcome! Ask me factual questions about SBI Mutual Fund schemes.
-            I can help you find scheme details from the approved Groww sources.
-        </p>
+      <div class="brand-divider" aria-hidden="true"></div>
 
-        <div class="disclaimer">
-            Facts-only. No investment advice.
+      <img
+        class="sbi-logo"
+        src="https://commons.wikimedia.org/wiki/Special:FilePath/SBI_Mutual_Fund_Logo.svg"
+        alt="SBI Mutual Fund"
+        onerror="this.style.display='none'"
+      >
+    </div>
+
+    <span class="project-chip">Student project</span>
+  </header>
+
+  <main class="main">
+    <section class="intro">
+      <div class="overline">
+        <span class="status-dot"></span>
+        FACTS-ONLY FAQ ASSISTANT
+      </div>
+
+      <h1>SBI Mutual Fund<br>FAQ Assistant</h1>
+
+      <p class="subtitle">
+        Find factual information about selected SBI Mutual Fund schemes
+        using the approved Groww source pages.
+      </p>
+
+      <div class="notice">
+        <strong>Independent student project.</strong>
+        This is not an official Groww or SBI Mutual Fund service.
+        Facts-only information — no investment advice.
+      </div>
+    </section>
+
+    <section class="chat-card" aria-label="FAQ chat">
+      <div class="chat-top">
+        <div class="assistant-icon" aria-hidden="true">🤖</div>
+        <div>
+          <div class="chat-title">Ask your question</div>
+          <div class="chat-caption">SBI Mutual Fund scheme information</div>
+        </div>
+      </div>
+
+      <div class="chat-body">
+        <div id="messages" aria-live="polite" aria-relevant="additions">
+          <div class="message assistant">
+            <div class="mini-avatar" aria-hidden="true">🤖</div>
+            <div class="bubble">Hello! I can help you find factual details about selected SBI Mutual Fund schemes.
+
+Try asking about expense ratios, minimum SIP amounts, exit loads or fund managers.
+
+I will say when the approved sources do not contain enough information.</div>
+          </div>
         </div>
 
-        <section class="examples">
-            <h3>Try asking:</h3>
+        <div class="suggestion-heading">Suggested questions</div>
 
-            <button type="button"
-                onclick="useExample('What is the expense ratio of SBI Flexicap Fund?')">
-                What is the expense ratio of SBI Flexicap Fund?
-            </button>
+        <div class="suggestions">
+          <button class="suggestion" type="button"
+            data-question="What is the expense ratio of SBI Flexicap Fund?">
+            Flexicap expense ratio
+          </button>
 
-            <button type="button"
-                onclick="useExample('What is the minimum SIP amount for SBI ELSS Tax Saver Fund?')">
-                What is the minimum SIP amount for SBI ELSS Tax Saver Fund?
-            </button>
+          <button class="suggestion" type="button"
+            data-question="What is the minimum SIP amount for SBI ELSS Tax Saver Fund?">
+            Minimum SIP amount
+          </button>
 
-            <button type="button"
-                onclick="useExample('What is the exit load of SBI Large Cap Fund?')">
-                What is the exit load of SBI Large Cap Fund?
-            </button>
-        </section>
+          <button class="suggestion" type="button"
+            data-question="What is the exit load of SBI Large Cap Fund?">
+            Large Cap exit load
+          </button>
 
-        <div id="messages" aria-live="polite"></div>
+          <button class="suggestion" type="button"
+            data-question="Who is the fund manager of SBI Mid Cap Fund?">
+            Mid Cap fund manager
+          </button>
+        </div>
+      </div>
 
-        <form id="chat-form">
-            <input
-                type="text"
-                id="question"
-                placeholder="Ask your question..."
-                maxlength="1000"
-                required
-            >
-
-            <button type="submit" id="send-button">Send</button>
+      <div class="composer-area">
+        <form id="chat-form" class="composer">
+          <input
+            id="question"
+            class="question"
+            type="text"
+            placeholder="Ask a question about an SBI scheme..."
+            autocomplete="off"
+            maxlength="1000"
+            required
+            aria-label="Your question"
+          >
+          <button id="send-button" class="send" type="submit">Ask ↗</button>
         </form>
-    </main>
 
-    <script>
-        const messages = document.getElementById("messages");
-        const questionInput = document.getElementById("question");
-        const sendButton = document.getElementById("send-button");
-        const chatForm = document.getElementById("chat-form");
+        <p class="helper">Source-backed answers · Facts only · No investment advice</p>
+      </div>
+    </section>
 
-        function addMessage(text, type) {
-            const message = document.createElement("div");
-            message.className = "message " + type;
-            message.textContent = text;
-            messages.appendChild(message);
-            message.scrollIntoView({
-                behavior: "smooth",
-                block: "nearest"
-            });
+    <footer class="footer">
+      Independent academic project; not affiliated with Groww or SBI Mutual Fund.
+      <br>
+      Check the original source for the latest scheme information.
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("question");
+    const sendButton = document.getElementById("send-button");
+    const messages = document.getElementById("messages");
+    const suggestions = document.querySelectorAll(".suggestion");
+
+    let isWaiting = false;
+
+    // Show a readable fallback if the local logo file cannot load.
+    const growwLogo = document.getElementById("groww-logo");
+    growwLogo.addEventListener("error", function () {
+      growwLogo.style.display = "none";
+      document.getElementById("groww-wordmark").style.display = "inline";
+    });
+
+    function appendMessage(text, type) {
+      const row = document.createElement("div");
+      row.className = "message " + type;
+
+      if (type === "assistant") {
+        const avatar = document.createElement("div");
+        avatar.className = "mini-avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = "🤖";
+        row.appendChild(avatar);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      // Render plain text and clickable HTTP(S) URLs without injecting HTML.
+      const urlPattern = /https?:\/\/[^\s<>"']+/g;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = urlPattern.exec(text)) !== null) {
+        bubble.appendChild(
+          document.createTextNode(text.slice(lastIndex, match.index))
+        );
+
+        let url = match[0];
+        let trailing = "";
+
+        while (/[.,;!?)]$/.test(url)) {
+          trailing = url.slice(-1) + trailing;
+          url = url.slice(0, -1);
         }
 
-        function useExample(question) {
-            questionInput.value = question;
-            questionInput.focus();
+        try {
+          const parsed = new URL(url);
+
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = parsed.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = url;
+            bubble.appendChild(link);
+          } else {
+            bubble.appendChild(document.createTextNode(url));
+          }
+        } catch {
+          bubble.appendChild(document.createTextNode(url));
         }
 
-        chatForm.addEventListener("submit", async function(event) {
-            event.preventDefault();
+        if (trailing) {
+          bubble.appendChild(document.createTextNode(trailing));
+        }
 
-            const question = questionInput.value.trim();
+        lastIndex = match.index + match[0].length;
+      }
 
-            if (!question) return;
+      bubble.appendChild(document.createTextNode(text.slice(lastIndex)));
+      row.appendChild(bubble);
+      messages.appendChild(row);
 
-            addMessage(question, "user");
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return row;
+    }
 
-            questionInput.value = "";
-            sendButton.disabled = true;
-            sendButton.textContent = "Thinking...";
+    function showTyping() {
+      const row = document.createElement("div");
+      row.className = "message assistant";
+      row.id = "typing-indicator";
 
-            try {
-                const response = await fetch("/api/chat", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ question: question })
-                });
+      const avatar = document.createElement("div");
+      avatar.className = "mini-avatar";
+      avatar.textContent = "🤖";
 
-                const data = await response.json();
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
 
-                if (!response.ok) {
-                    throw new Error(
-                        data.detail || "Unable to process your question."
-                    );
-                }
+      const dots = document.createElement("div");
+      dots.className = "typing";
+      dots.setAttribute("aria-label", "Assistant is thinking");
 
-                addMessage(data.answer, "assistant");
+      for (let i = 0; i < 3; i++) {
+        dots.appendChild(document.createElement("span"));
+      }
 
-            } catch (error) {
-                addMessage(
-                    error.message || "Sorry, something went wrong. Please try again.",
-                    "assistant"
-                );
-            } finally {
-                sendButton.disabled = false;
-                sendButton.textContent = "Send";
-                questionInput.focus();
-            }
+      bubble.appendChild(dots);
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      messages.appendChild(row);
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function removeTyping() {
+      document.getElementById("typing-indicator")?.remove();
+    }
+
+    async function askQuestion(rawQuestion) {
+      const question = rawQuestion.trim();
+
+      if (!question || isWaiting) return;
+
+      appendMessage(question, "user");
+      input.value = "";
+      isWaiting = true;
+      sendButton.disabled = true;
+      suggestions.forEach(button => button.disabled = true);
+      sendButton.textContent = "Wait…";
+      showTyping();
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question })
         });
-    </script>
+
+        const data = await response.json();
+        removeTyping();
+
+        if (!response.ok) {
+          throw new Error(
+            data.detail || data.error || "The request could not be completed."
+          );
+        }
+
+        const answer = typeof data.answer === "string"
+          ? data.answer
+          : "I couldn't generate an answer. Please try again.";
+
+        appendMessage(answer, "assistant");
+
+      } catch (error) {
+        removeTyping();
+        appendMessage(
+          "Sorry, I couldn't get a response. Please try again.\n\n" +
+          "Details: " + error.message,
+          "assistant"
+        );
+      } finally {
+        isWaiting = false;
+        sendButton.disabled = false;
+        suggestions.forEach(button => button.disabled = false);
+        sendButton.textContent = "Ask ↗";
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      askQuestion(input.value);
+    });
+
+    suggestions.forEach(button => {
+      button.addEventListener("click", () => {
+        askQuestion(button.dataset.question);
+      });
+    });
+  </script>
 </body>
 </html>

@@ -1,15 +1,17 @@
-
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+
 app = FastAPI(
     title="Groww SBI Mutual Fund FAQ API",
     description="Facts-only SBI Mutual Fund FAQ Assistant",
     version="1.0.0"
 )
+
+PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 
 chatbot = None
 
@@ -32,14 +34,27 @@ class ChatResponse(BaseModel):
     answer: str
 
 
+# Serve the local Groww logo
+@app.get("/groww-logo.webp")
+def groww_logo():
+    logo_file = PUBLIC_DIR / "groww-logo.webp"
+
+    if not logo_file.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Groww logo file not found."
+        )
+
+    return FileResponse(
+        path=logo_file,
+        media_type="image/webp"
+    )
+
+
 # Serve the frontend homepage
 @app.get("/")
 def home():
-    html_file = (
-        Path(__file__).resolve().parent.parent
-        / "public"
-        / "index.html"
-    )
+    html_file = PUBLIC_DIR / "index.html"
 
     if not html_file.is_file():
         raise HTTPException(
