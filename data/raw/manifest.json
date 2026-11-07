@@ -1,0 +1,42 @@
+[
+  {
+    "url": "https://groww.in/mutual-funds/amc/sbi-mutual-funds",
+    "status": "success",
+    "title": "SBI Mutual Fund - Latest MF Schemes, NAV, Performance & Returns 2026 - Groww",
+    "fetched_at": "2026-11-06T10:04:01.752353+00:00",
+    "file": "data/raw/sbi-mutual-funds.txt",
+    "characters": 24685
+  },
+  {
+    "url": "https://groww.in/mutual-funds/sbi-large-cap-direct-plan-growth",
+    "status": "success",
+    "title": "SBI Large Cap Direct Plan Growth - NAV, Mutual Fund Performance & Portfolio",
+    "fetched_at": "2026-11-06T10:04:04.219252+00:00",
+    "file": "data/raw/sbi-large-cap-direct-plan-growth.txt",
+    "characters": 18471
+  },
+  {
+    "url": "https://groww.in/mutual-funds/sbi-flexicap-fund-direct-growth",
+    "status": "success",
+    "title": "SBI Flexicap Fund Direct Growth - NAV, Mutual Fund Performance & Portfolio",
+    "fetched_at": "2026-11-06T10:04:08.524352+00:00",
+    "file": "data/raw/sbi-flexicap-fund-direct-growth.txt",
+    "characters": 18924
+  },
+  {
+    "url": "https://groww.in/mutual-funds/sbi-elss-tax-saver-fund-direct-growth",
+    "status": "success",
+    "title": "SBI ELSS Tax Saver Fund Direct Growth - NAV, Mutual Fund Performance & Portfolio",
+    "fetched_at": "2026-11-06T10:04:10.970659+00:00",
+    "file": "data/raw/sbi-elss-tax-saver-fund-direct-growth.txt",
+    "characters": 17372
+  },
+  {
+    "url": "https://groww.in/mutual-funds/sbi-mid-cap-direct-plan-growth",
+    "status": "success",
+    "title": "SBI Mid Cap Direct Plan Growth - NAV, Mutual Fund Performance & Portfolio",
+    "fetched_at": "2026-11-06T10:04:13.516236+00:00",
+    "file": "data/raw/sbi-mid-cap-direct-plan-growth.txt",
+    "characters": 18597
+  }
+]
