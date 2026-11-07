@@ -1,12 +1,14 @@
+
 # Non-secret configuration. API keys must live in .env.
+
 data:
   raw_dir: data/raw
   processed_dir: data/processed
 
 embedding:
-  provider: voyage
-  model: voyage-4-lite
-  dimensions: 1024
+  provider: local
+  model: keyword_matching
+  dimensions: 0
 
 vector_store:
   provider: qdrant
@@ -16,7 +18,7 @@ vector_store:
 
 llm:
   provider: groq
-  model: qwen/qwen3.8-27b  # Verify exact availability before using.
+  model: qwen/qwen3.8-27b
   api_key_env: GROQ_API_KEY
 
 chunking:

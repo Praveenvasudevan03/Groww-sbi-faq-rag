@@ -1,21 +1,18 @@
 
 import os
+import re
 from pathlib import Path
 
-import voyageai
 import yaml
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient, models
 
 
-# Locate project directory
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
 
 def load_config():
-    """Load project configuration."""
-
     config_path = PROJECT_ROOT / "config" / "config.yaml"
 
     with config_path.open("r", encoding="utf-8") as file:
@@ -23,44 +20,22 @@ def load_config():
 
 
 class Retriever:
-    """Retrieve relevant fact chunks from Qdrant Cloud."""
+    """Retrieve FAQ facts from Qdrant without external embeddings."""
 
     def __init__(self):
         config = load_config()
 
-        embedding_config = config["embedding"]
         vector_config = config["vector_store"]
         retrieval_config = config["retrieval"]
 
-        self.model_name = embedding_config["model"]
-        self.embedding_dimension = int(
-            embedding_config["dimensions"]
-        )
         self.top_k = int(retrieval_config["top_k"])
         self.collection_name = vector_config["collection_name"]
 
-        # Voyage AI credentials
-        api_key = os.getenv("VOYAGE_API_KEY")
-
-        if not api_key:
-            raise ValueError(
-                "VOYAGE_API_KEY is missing from environment variables."
-            )
-
-        self.embedding_client = voyageai.Client(api_key=api_key)
-
-        # Qdrant Cloud credentials
         url = os.getenv(vector_config["url_env"])
         qdrant_api_key = os.getenv(vector_config["api_key_env"])
 
         if not url or not qdrant_api_key:
-            raise ValueError(
-                "Qdrant credentials are missing from environment variables."
-            )
-
-        print("Using Voyage AI embeddings.")
-        print(f"Embedding model: {self.model_name}")
-        print(f"Embedding dimensions: {self.embedding_dimension}")
+            raise ValueError("Qdrant credentials are missing.")
 
         print("Connecting to Qdrant Cloud...")
 
@@ -80,43 +55,9 @@ class Retriever:
         if not info.points_count:
             raise ValueError("The Qdrant collection is empty.")
 
-        actual_dimension = info.config.params.vectors.size
-
-        if actual_dimension != self.embedding_dimension:
-            raise ValueError(
-                f"Qdrant dimension mismatch. "
-                f"Expected {self.embedding_dimension}, "
-                f"but collection has {actual_dimension}. "
-                "Upload the new embeddings before retrieval."
-            )
-
         print(f"Connected to collection: {self.collection_name}")
         print(f"Available records: {info.points_count}")
-
-    def create_query_embedding(self, question):
-        """Generate a 1024-dimensional Voyage AI query embedding."""
-
-        try:
-            result = self.embedding_client.embed(
-                texts=[question],
-                model=self.model_name,
-                input_type="query"
-            )
-
-            embedding = result.embeddings[0]
-
-        except Exception as error:
-            raise RuntimeError(
-                f"Voyage AI embedding request failed: {error}"
-            ) from error
-
-        if len(embedding) != self.embedding_dimension:
-            raise ValueError(
-                f"Expected {self.embedding_dimension} embedding dimensions, "
-                f"but received {len(embedding)}."
-            )
-
-        return [float(value) for value in embedding]
+        print("Using local keyword-based retrieval. No Voyage API required.")
 
     def detect_scheme(self, question):
         question_lower = question.lower()
@@ -143,56 +84,34 @@ class Retriever:
 
         fact_keywords = {
             "expense_ratio": [
-                "expense ratio",
-                "expense",
-                "annual cost",
+                "expense ratio", "expense", "annual cost"
             ],
             "exit_load": [
-                "exit load",
-                "redemption charge",
-                "redeem",
-                "withdrawal charge",
+                "exit load", "redemption charge", "redeem",
+                "withdrawal charge"
             ],
             "minimum_investments": [
-                "minimum sip",
-                "min sip",
-                "sip amount",
-                "minimum investment",
-                "minimum amount",
-                "minimum lumpsum",
-                "minimum lump sum",
-                "first investment",
-                "second investment",
+                "minimum sip", "min sip", "sip amount",
+                "minimum investment", "minimum amount",
+                "minimum lumpsum", "minimum lump sum",
+                "first investment", "second investment"
             ],
             "investment_objective_and_benchmark": [
-                "benchmark",
-                "benchmark index",
-                "which index",
-                "investment objective",
-                "objective",
+                "benchmark", "benchmark index", "which index",
+                "investment objective", "objective"
             ],
             "fund_manager": [
-                "fund manager",
-                "who manages",
-                "managed by",
-                "manager",
+                "fund manager", "who manages", "managed by", "manager"
             ],
             "risk_description": [
-                "risk",
-                "riskometer",
-                "risk level",
-                "risk rating",
+                "risk", "riskometer", "risk level", "risk rating"
             ],
             "lock_in": [
-                "lock-in",
-                "lock in",
-                "lockin",
+                "lock-in", "lock in", "lockin"
             ],
             "statement_download": [
-                "account statement",
-                "download statement",
-                "statement download",
-                "how to download",
+                "account statement", "download statement",
+                "statement download", "how to download"
             ],
         }
 
@@ -202,8 +121,12 @@ class Retriever:
 
         return None
 
+    @staticmethod
+    def tokenize(text):
+        return set(re.findall(r"[a-z0-9]+", text.lower()))
+
     def search(self, question):
-        """Search Qdrant for relevant FAQ chunks."""
+        """Retrieve matching records using metadata and keyword overlap."""
 
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Please provide a non-empty question.")
@@ -225,14 +148,8 @@ class Retriever:
             "risk_description",
         }
 
-        # Do not retrieve unsupported facts.
-        if (
-            detected_fact_type
-            and detected_fact_type not in supported_fact_types
-        ):
+        if detected_fact_type and detected_fact_type not in supported_fact_types:
             return []
-
-        query_embedding = self.create_query_embedding(question)
 
         conditions = []
 
@@ -254,35 +171,56 @@ class Retriever:
 
         query_filter = (
             models.Filter(must=conditions)
-            if conditions
-            else None
+            if conditions else None
         )
 
-        results = self.client.query_points(
+        results, _ = self.client.scroll(
             collection_name=self.collection_name,
-            query=query_embedding,
-            query_filter=query_filter,
-            limit=self.top_k,
-            with_payload=True
+            scroll_filter=query_filter,
+            limit=100,
+            with_payload=True,
+            with_vectors=False
         )
 
-        retrieved_chunks = []
+        question_tokens = self.tokenize(question)
+        ranked_chunks = []
 
-        for point in results.points:
+        for point in results:
             payload = point.payload or {}
             metadata = payload.get("metadata", {})
 
-            retrieved_chunks.append({
-                "chunk_id": payload.get("chunk_id", str(point.id)),
-                "content": payload.get("content", ""),
-                "metadata": metadata,
-                "distance": 1 - point.score,
-                "source_url": metadata.get("source_url", ""),
-                "scheme": payload.get("scheme", ""),
-                "fact_type": payload.get("fact_type", ""),
-            })
+            content = payload.get("content", "")
+            scheme = payload.get("scheme", "")
+            fact_type = payload.get("fact_type", "")
 
-        return retrieved_chunks
+            searchable_text = " ".join([
+                content,
+                scheme,
+                fact_type,
+                str(metadata)
+            ])
+
+            content_tokens = self.tokenize(searchable_text)
+            overlap = len(question_tokens & content_tokens)
+
+            ranked_chunks.append((overlap, {
+                "chunk_id": payload.get("chunk_id", str(point.id)),
+                "content": content,
+                "metadata": metadata,
+                "distance": 1.0 - (
+                    overlap / max(len(question_tokens), 1)
+                ),
+                "source_url": metadata.get("source_url", ""),
+                "scheme": scheme,
+                "fact_type": fact_type,
+            }))
+
+        ranked_chunks.sort(key=lambda item: item[0], reverse=True)
+
+        return [
+            chunk for score, chunk in ranked_chunks[:self.top_k]
+            if score > 0
+        ]
 
 
 def main():
@@ -292,9 +230,8 @@ def main():
         "What is the minimum SIP amount for SBI ELSS Tax Saver Fund?",
         "What is the exit load for SBI Flexicap Fund?",
         "What is the expense ratio of SBI Large Cap Fund?",
-        "What is the benchmark of SBI Mid Cap Fund?",
-        "What is the lock-in period for SBI ELSS Tax Saver Fund?",
-        "How can I download my SBI Mutual Fund account statement?",
+        "Who manages SBI Mid Cap Fund?",
+        "What is the risk level of SBI Flexicap Fund?",
     ]
 
     for question in test_questions:
@@ -308,14 +245,11 @@ def main():
             print("No matching fact found in approved sources.")
             continue
 
-        for rank, result in enumerate(results, start=1):
-            print(f"\n--- Result {rank} ---")
-            print(f"Chunk ID: {result['chunk_id']}")
-            print(f"Scheme: {result['scheme']}")
+        for result in results:
+            print(f"\nScheme: {result['scheme']}")
             print(f"Fact type: {result['fact_type']}")
-            print(f"Content:\n{result['content']}")
+            print(f"Content: {result['content']}")
             print(f"Source: {result['source_url']}")
-            print(f"Distance: {result['distance']:.4f}")
 
 
 if __name__ == "__main__":
