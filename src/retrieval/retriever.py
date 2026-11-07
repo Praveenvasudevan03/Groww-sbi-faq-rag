@@ -5,6 +5,15 @@ from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
+
+
+# Configure writable model-cache directories on Vercel.
+# This must happen before importing FastEmbed.
+if os.getenv("VERCEL") == "1":
+    os.environ["HF_HOME"] = "/tmp/huggingface"
+    os.environ["HF_HUB_CACHE"] = "/tmp/huggingface/hub"
+    os.environ["XDG_CACHE_HOME"] = "/tmp/.cache"
+
 from fastembed import TextEmbedding
 from qdrant_client import QdrantClient, models
 
@@ -43,9 +52,14 @@ class Retriever:
 
         print("Loading FastEmbed model...")
 
-        self.embedding_model = TextEmbedding(
-            model_name=self.embedding_model_name
-        )
+        embedding_options = {
+            "model_name": self.embedding_model_name
+        }
+
+        if os.getenv("VERCEL") == "1":
+            embedding_options["cache_dir"] = "/tmp/fastembed"
+
+        self.embedding_model = TextEmbedding(**embedding_options)
 
         print("Connecting to Qdrant Cloud...")
 
