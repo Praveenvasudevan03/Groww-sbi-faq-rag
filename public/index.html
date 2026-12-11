@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,7 +8,7 @@
   <!-- Google Search Console verification -->
   <meta name="google-site-verification" content="aJ73VWX-p9TZoftWXYr2c_pYOBPswFpCdnSWyLcaahY" />
 
-  <title>SBI Mutual Fund FAQ Assistant</title>
+  <title>Independent Mutual Fund FAQ Assistant</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,40 +70,25 @@
       min-width: 0;
     }
 
-    .groww-brand {
+    .project-brand {
       display: inline-flex;
       align-items: center;
-      min-width: 84px;
+      gap: 10px;
       min-height: 42px;
-    }
-
-    .groww-logo {
-      display: block;
-      width: 90px;
-      height: 42px;
-      object-fit: contain;
-      object-position: left center;
-    }
-
-    .groww-wordmark {
-      display: none;
-      color: #00b386;
-      font-size: 27px;
+      color: var(--text);
+      font-size: 16px;
       font-weight: 700;
-      letter-spacing: -1.5px;
+      letter-spacing: -.2px;
     }
 
-    .brand-divider {
-      height: 30px;
-      width: 1px;
-      background: var(--outline);
-    }
-
-    .sbi-logo {
-      display: block;
-      width: 82px;
-      height: 42px;
-      object-fit: contain;
+    .project-icon {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--primary-container);
+      font-size: 20px;
     }
 
     .project-chip {
@@ -405,9 +389,8 @@
       }
 
       .brands { gap: 11px; }
-      .groww-logo { width: 78px; }
-      .sbi-logo { width: 66px; height: 36px; }
-      .groww-brand { min-width: 76px; }
+      .project-brand { font-size: 14px; }
+      .project-icon { width: 34px; height: 34px; }
       .project-chip { font-size: 11px; padding: 7px 10px; }
 
       .main { margin-top: 30px; }
@@ -433,27 +416,13 @@
 <body>
   <header class="app-bar">
     <div class="brands">
-      <div class="groww-brand">
-        <img
-          id="groww-logo"
-          class="groww-logo"
-          src="/groww-logo.webp"
-          alt="Groww"
-        >
-        <span id="groww-wordmark" class="groww-wordmark">groww</span>
+      <div class="project-brand">
+        <span class="project-icon" aria-hidden="true">📚</span>
+        <span>Mutual Fund FAQ</span>
       </div>
-
-      <div class="brand-divider" aria-hidden="true"></div>
-
-      <img
-        class="sbi-logo"
-        src="https://commons.wikimedia.org/wiki/Special:FilePath/SBI_Mutual_Fund_Logo.svg"
-        alt="SBI Mutual Fund"
-        onerror="this.style.display='none'"
-      >
     </div>
 
-    <span class="project-chip">Student project</span>
+    <span class="project-chip">Independent Student Project</span>
   </header>
 
   <main class="main">
@@ -463,17 +432,19 @@
         FACTS-ONLY FAQ ASSISTANT
       </div>
 
-      <h1>SBI Mutual Fund<br>FAQ Assistant</h1>
+      <h1>Mutual Fund<br>FAQ Assistant</h1>
 
       <p class="subtitle">
-        Find factual information about selected SBI Mutual Fund schemes
-        using the approved Groww source pages.
+        Explore factual information about selected mutual fund schemes
+        using the sources listed for this independent student project.
       </p>
 
       <div class="notice">
-        <strong>Independent student project.</strong>
-        This is not an official Groww or SBI Mutual Fund service.
-        Facts-only information — no investment advice.
+        <strong>Independent educational project.</strong>
+        This website is not operated by, endorsed by, or affiliated with
+        Groww, SBI Mutual Fund, or any financial institution.
+        It provides limited source-based information for learning only,
+        not investment advice or a recommendation.
       </div>
     </section>
 
@@ -482,7 +453,7 @@
         <div class="assistant-icon" aria-hidden="true">🤖</div>
         <div>
           <div class="chat-title">Ask your question</div>
-          <div class="chat-caption">SBI Mutual Fund scheme information</div>
+          <div class="chat-caption">Selected scheme information</div>
         </div>
       </div>
 
@@ -490,11 +461,11 @@
         <div id="messages" aria-live="polite" aria-relevant="additions">
           <div class="message assistant">
             <div class="mini-avatar" aria-hidden="true">🤖</div>
-            <div class="bubble">Hello! I can help you find factual details about selected SBI Mutual Fund schemes.
+            <div class="bubble">Hello! I can help you find factual details about selected mutual fund schemes.
 
 Try asking about expense ratios, minimum SIP amounts, exit loads or fund managers.
 
-I will say when the approved sources do not contain enough information.</div>
+I will say when the listed sources do not contain enough information.</div>
           </div>
         </div>
 
@@ -529,7 +500,7 @@ I will say when the approved sources do not contain enough information.</div>
             id="question"
             class="question"
             type="text"
-            placeholder="Ask a question about an SBI scheme..."
+            placeholder="Ask a question about a selected scheme..."
             autocomplete="off"
             maxlength="1000"
             required
@@ -543,9 +514,9 @@ I will say when the approved sources do not contain enough information.</div>
     </section>
 
     <footer class="footer">
-      Independent academic project; not affiliated with Groww or SBI Mutual Fund.
+      Independent educational project; not operated by or affiliated with any fund house or financial platform.
       <br>
-      Check the original source for the latest scheme information.
+      Always consult the relevant fund house's official documents for current information.
     </footer>
   </main>
 
@@ -557,13 +528,6 @@ I will say when the approved sources do not contain enough information.</div>
     const suggestions = document.querySelectorAll(".suggestion");
 
     let isWaiting = false;
-
-    // Show a readable fallback if the local logo file cannot load.
-    const growwLogo = document.getElementById("groww-logo");
-    growwLogo.addEventListener("error", function () {
-      growwLogo.style.display = "none";
-      document.getElementById("groww-wordmark").style.display = "inline";
-    });
 
     function appendMessage(text, type) {
       const row = document.createElement("div");
